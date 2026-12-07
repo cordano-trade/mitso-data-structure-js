@@ -1,80 +1,72 @@
-import { NotImplementedError } from "../extensions/index.js";
-
 export default class BloomFilter {
-  /**
-   * @param {number} size - the size of the storage.
-   */
-  constructor() {
-    // Bloom filter size directly affects the likelihood of false positives.
-    // The bigger the size the lower the likelihood of false positives.
+  #size;
+  #store;
+
+  constructor(size = 100) {
+    this.#store = this.createStore(size);
+    this.#size = size;
   }
 
-  /**
-   * @param {string} item
-   */
-  insert(/* item */) {
-    throw new NotImplementedError("Not implemented");
-    // remove line with error and write your code here
+  insert(item) {
+    for (const index of this.getHashValues(item)) {
+      this.#store.setValue(index);
+    }
   }
 
-  /**
-   * @param {string} item
-   * @return {boolean}
-   */
-  mayContain(/* item */) {
-    throw new NotImplementedError("Not implemented");
-    // remove line with error and write your code here
+  mayContain(item) {
+    return this.getHashValues(item).every((index) => this.#store.getValue(index));
   }
 
-  /**
-   * Creates the data store for our filter.
-   * We use this method to generate the store in order to
-   * encapsulate the data itself and only provide access
-   * to the necessary methods.
-   *
-   * @param {number} size
-   * @return {Object}
-   */
-  createStore(/* size */) {
-    throw new NotImplementedError("Not implemented");
-    // remove line with error and write your code here
+  createStore(size) {
+    if (!Number.isSafeInteger(size) || size < 1) {
+      throw new RangeError("Bloom filter size must be a positive integer");
+    }
+
+    // Each byte stores eight flags. Dividing the index locates the byte;
+    // the remainder locates the bit within it.
+    const bytes = new Uint8Array(Math.ceil(size / 8));
+    return {
+      getValue(index) {
+        const byte = Math.floor(index / 8);
+        const mask = 1 << (index % 8);
+        return (bytes[byte] & mask) !== 0;
+      },
+      setValue(index) {
+        const byte = Math.floor(index / 8);
+        const mask = 1 << (index % 8);
+        bytes[byte] |= mask;
+      },
+    };
   }
 
-  /**
-   * @param {string} item
-   * @return {number}
-   */
-  hash1(/* item */) {
-    throw new NotImplementedError("Not implemented");
-    // remove line with error and write your code here
+  hash1(item) {
+    let hash = 0;
+    for (let index = 0; index < item.length; index++) {
+      const code = item.charCodeAt(index);
+      hash = Math.abs((Math.imul(hash, 33) + code) | 0);
+    }
+    return hash % this.#size;
   }
 
-  /**
-   * @param {string} item
-   * @return {number}
-   */
-  hash2(/* item */) {
-    throw new NotImplementedError("Not implemented");
-    // remove line with error and write your code here
+  hash2(item) {
+    let hash = 5381;
+    for (let index = 0; index < item.length; index++) {
+      const code = item.charCodeAt(index);
+      hash += (hash << 5) + code;
+    }
+    return Math.abs(hash % this.#size);
   }
 
-  /**
-   * @param {string} item
-   * @return {number}
-   */
-  hash3(/* item */) {
-    throw new NotImplementedError("Not implemented");
-    // remove line with error and write your code here
+  hash3(item) {
+    let hash = 0;
+    for (let index = 0; index < item.length; index++) {
+      const code = item.charCodeAt(index);
+      hash = (Math.imul(hash, 31) + code) | 0;
+    }
+    return Math.abs(hash % this.#size);
   }
 
-  /**
-   * Runs all 3 hash functions on the input and returns an array of results.
-   *
-   * @param {string} item
-   * @return {number[]}
-   */
-  getHashValues(/* item */) {
-    throw new NotImplementedError("Not implemented");
-    // remove line with error and write your code here
+  getHashValues(item) {
+    return [this.hash1(item), this.hash2(item), this.hash3(item)];
   }
 }
